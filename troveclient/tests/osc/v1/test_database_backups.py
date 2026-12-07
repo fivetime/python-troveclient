@@ -131,6 +131,15 @@ class TestBackupList(TestBackups):
 
         self.backup_client.list.assert_called_once_with(**params)
 
+    @mock.patch('troveclient.utils.get_resource_id_by_name')
+    def test_backup_list_by_cluster(self, mock_find):
+        mock_find.return_value = 'fake-cluster-id'
+        parsed_args = self.check_parser(self.cmd, ['--cluster', 'c1'], [])
+        self.cmd.take_action(parsed_args)
+        self.backup_client.list.assert_called_once_with(
+            datastore=None, limit=None, marker=None, instance_id=None,
+            all_projects=False, project_id=None, cluster_id='fake-cluster-id')
+
 
 class TestBackupListInstance(TestBackups):
 
@@ -307,6 +316,26 @@ class TestBackupCreate(TestBackups):
                                                      incremental=True,
                                                      storage_driver=None,
                                                      swift_container=None)
+
+    @mock.patch('troveclient.utils.get_resource_id_by_name')
+    def test_backup_of_a_cluster(self, mock_find):
+        args = ['bk-c', '--cluster', 'c1', '--incremental']
+        mock_find.return_value = 'fake-cluster-id'
+        parsed_args = self.check_parser(self.cmd, args, [])
+        self.cmd.take_action(parsed_args)
+        self.backup_client.create.assert_called_with('bk-c', None,
+                                                     cluster='fake-cluster-id',
+                                                     description=None,
+                                                     parent_id=None,
+                                                     incremental=True,
+                                                     storage_driver=None,
+                                                     swift_container=None)
+
+    def test_backup_of_an_instance_and_a_cluster(self):
+        args = ['bk-c', '--cluster', 'c1', '--instance', 'i1']
+        parsed_args = self.check_parser(self.cmd, args, [])
+        self.assertRaises(exceptions.CommandError, self.cmd.take_action,
+                          parsed_args)
 
     def test_create_from_data_location(self):
         name = self.random_name('backup')

@@ -76,6 +76,12 @@ class ListDatabaseBackups(command.Lister):
             help=_('Filter backups by database instance(ID or name).')
         )
         parser.add_argument(
+            '--cluster',
+            default=None,
+            help=_('Filter backups by cluster (ID or name): the backups of '
+                   'the cluster, whichever member they were taken on.')
+        )
+        parser.add_argument(
             '--all-projects',
             action='store_true',
             help=_('Get all the backups of all the projects(Admin only).')
@@ -95,22 +101,31 @@ class ListDatabaseBackups(command.Lister):
             instance_mgr = self.app.client_manager.database.instances
             instance_id = trove_utils.get_resource_id(instance_mgr,
                                                       instance_id)
+        # Only when asked: a server without cluster backups is asked as
+        # before.
+        by_cluster = {}
+        if parsed_args.cluster:
+            by_cluster['cluster_id'] = trove_utils.get_resource_id(
+                self.app.client_manager.database.clusters,
+                parsed_args.cluster)
 
         items = database_backups.list(limit=parsed_args.limit,
                                       datastore=parsed_args.datastore,
                                       marker=parsed_args.marker,
                                       instance_id=instance_id,
                                       all_projects=parsed_args.all_projects,
-                                      project_id=parsed_args.project_id)
+                                      project_id=parsed_args.project_id,
+                                      **by_cluster)
 
         backups = items
         while items.next and not parsed_args.limit:
             items = database_backups.list(
                 marker=items.next,
                 datastore=parsed_args.datastore,
-                instance_id=parsed_args.instance_id,
+                instance_id=instance_id,
                 all_projects=parsed_args.all_projects,
-                project_id=parsed_args.project_id
+                project_id=parsed_args.project_id,
+                **by_cluster
             )
             backups += items
 
@@ -244,6 +259,14 @@ class CreateDatabaseBackup(command.ShowOne):
                    'restoring a backup from the data location.')
         )
         parser.add_argument(
+            '--cluster',
+            metavar='<cluster>',
+            help=_('ID or name of a cluster to back up, in place of an '
+                   'instance: the cluster takes the backup on the member it '
+                   'chooses, and an incremental one on the member its '
+                   'parent was taken on.')
+        )
+        parser.add_argument(
             '--description',
             metavar='<description>',
             default=None,
@@ -309,12 +332,19 @@ class CreateDatabaseBackup(command.ShowOne):
                 'restore_ds_version': parsed_args.restore_datastore_version,
                 'restore_size': parsed_args.restore_size,
             })
-        elif not parsed_args.instance:
+        elif parsed_args.instance and parsed_args.cluster:
+            raise exceptions.CommandError('Give an instance or a cluster, '
+                                          'not both.')
+        elif not parsed_args.instance and not parsed_args.cluster:
             raise exceptions.CommandError('Instance ID or name is required if '
                                           'not restoring a backup.')
         else:
-            instance_id = trove_utils.get_resource_id(manager.instances,
-                                                      parsed_args.instance)
+            if parsed_args.cluster:
+                params['cluster'] = trove_utils.get_resource_id(
+                    manager.clusters, parsed_args.cluster)
+            else:
+                instance_id = trove_utils.get_resource_id(
+                    manager.instances, parsed_args.instance)
             params.update({
                 'description': parsed_args.description,
                 'incremental': parsed_args.incremental,

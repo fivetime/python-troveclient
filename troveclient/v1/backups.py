@@ -62,7 +62,7 @@ class Backups(base.ManagerWithFind):
                          "backup")
 
     def list(self, limit=None, marker=None, datastore=None, instance_id=None,
-             all_projects=False, project_id=None):
+             all_projects=False, project_id=None, cluster_id=None):
         """Get a list of all backups."""
         query_strings = {}
         if datastore:
@@ -73,6 +73,8 @@ class Backups(base.ManagerWithFind):
             query_strings["all_projects"] = True
         if project_id:
             query_strings["project_id"] = project_id
+        if cluster_id:
+            query_strings["cluster_id"] = cluster_id
 
         return self._paginated("/backups", "backups", limit, marker,
                                query_strings)
@@ -80,7 +82,7 @@ class Backups(base.ManagerWithFind):
     def create(self, name, instance, description=None,
                parent_id=None, incremental=False, storage_driver=None,
                swift_container=None, restore_from=None,
-               restore_ds_version=None, restore_size=None):
+               restore_ds_version=None, restore_size=None, cluster=None):
         """Create or restore a new backup.
 
         :param name: name for backup.
@@ -96,6 +98,8 @@ class Backups(base.ManagerWithFind):
         :param restore_ds_version: ID of the local datastore version
                                    corresponding to the original backup.
         :param restore_size: The original backup size.
+        :param cluster: cluster to backup, in place of instance: the
+                        cluster takes it on the member it chooses.
         :returns: :class:`Backups`
         """
         body = {
@@ -116,6 +120,8 @@ class Backups(base.ManagerWithFind):
             body['backup']['incremental'] = int(incremental)
             if instance:
                 body['backup']['instance'] = base.getid(instance)
+            if cluster:
+                body['backup']['cluster'] = base.getid(cluster)
             if description:
                 body['backup']['description'] = description
             if parent_id:

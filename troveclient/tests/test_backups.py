@@ -97,6 +97,15 @@ class BackupManagerTest(testtools.TestCase):
         self.backups.create(**args)
         create_mock.assert_called_with('/backups', body, 'backup')
 
+    def test_create_of_a_cluster(self):
+        create_mock = mock.Mock()
+        self.backups._create = create_mock
+        self.backups.create('test_backup', None, cluster='c1',
+                            incremental=True)
+        create_mock.assert_called_with(
+            '/backups', {'backup': {'name': 'test_backup', 'cluster': 'c1',
+                                    'incremental': 1}}, 'backup')
+
     def test_list(self):
         page_mock = mock.Mock()
         self.backups._paginated = page_mock
@@ -124,6 +133,13 @@ class BackupManagerTest(testtools.TestCase):
 
         page_mock.assert_called_with("/backups", "backups", None, None,
                                      {'instance_id': instance_id})
+
+    def test_list_by_cluster(self):
+        page_mock = mock.Mock()
+        self.backups._paginated = page_mock
+        self.backups.list(cluster_id='c1')
+        page_mock.assert_called_with('/backups', 'backups', None, None,
+                                     {'cluster_id': 'c1'})
 
     def test_list_by_all_projects(self):
         page_mock = mock.Mock()
